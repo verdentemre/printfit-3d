@@ -1,4 +1,4 @@
-# PrintFit 3D — v0.3
+# PrintFit 3D — v0.4
 
 A lightweight, browser-native assembly inspector for 3D printing. It works locally:
 no account, API key, external library, paid rendering service, or file upload is
@@ -134,6 +134,14 @@ Testler için yukarıdaki komutları kullan.
 
 MIT — see [LICENSE](LICENSE). The included demonstration and generated cube
 fixtures are original generic examples, not external or customer product files.
+
+## Experimental Smart Assembly
+
+Select an imported moving logical part and a fixed reference, then choose **Find connector suggestions**. The scanner looks for closed, consistently oriented triangular meshes containing axis-aligned circular shoulder/cap loops (pegs) and opposing circular annular through-hole openings. It ranks same-axis, opposing-normal pairs with nominal radial clearance of 0–0.75 mm and sufficient opening depth; repeated matching translations rank higher (e.g. a two-pin pattern). The score is a heuristic ranking, not a probability. Select a suggestion to preview a translation. Inspect the actual collision screen; Apply commits, Cancel restores the prior assembly.
+
+No automatic rotation, arbitrary shape matching, blind-hole support, noncircular connectors, or manufacturing tolerance is inferred. Approximate fitted circle radii are not a measured minimum surface gap. It can miss valid connectors or suggest false matches on superficially similar geometry. Schema, topology, triangle budget (40,000 across the selected groups; 32 submeshes; 200 features per side), multiple solutions and unsupported surfaces may yield no match or a limit. Input geometry is processed locally, with no AI account or network service.
+
+Run the original synthetic connector tests with `node tests/smart.test.cjs`.
 
 ## Contributing
 See [CONTRIBUTING.md](CONTRIBUTING.md). Use the issue templates for reproducible bugs, and submit only geometry you have permission to redistribute.
