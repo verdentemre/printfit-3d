@@ -1,4 +1,4 @@
-# PrintFit 3D — v0.2
+# PrintFit 3D — v0.3
 
 A lightweight, browser-native assembly inspector for 3D printing. It works locally:
 no account, API key, external library, paid rendering service, or file upload is
@@ -8,21 +8,23 @@ switches language.
 
 ## Getting started
 
-- [Try the free live demo](https://verdentemre.github.io/printfit-3d/), or serve this directory from any standard
+[Try the free live demo](https://verdentemre.github.io/printfit-3d/).
+
+- Open the published static page, or serve this directory from any standard
   static HTTP server and visit `index.html`. For local use: `python3 -m http.server 8000`.
 - Load the original picture-frame example. Try **Nominal fit**, **Zero clearance**,
   and **Thick back plate** to see separate, boundary-contact and overlap results.
 - Import a multi-part 3MF or several STL/3MF files. All coordinates remain in their
   original build positions. Separate STLs must have been exported in one common
-  coordinate system; PrintFit does not infer assembly constraints or align them.
+  coordinate system; Use the assembly editor to translate or rotate logical parts together, or preview a bounding-box face/center alignment to an explicit fixed reference. Apply or cancel before export. Saved assembly positions, if present, are optional and may still be separate; the editor does not infer mechanical joints.
 - Rotate, zoom, select front/rear/side orientations, isolate parts, explode the model
   and animate the parts returning to their assembled coordinates.
 - Review the **Inter-part collision** panel. Click **Inspect pair** to isolate the
   two parts, highlighting detected overlapping pairs. Modify dimensions, clearance
   or import scale to repeat screening automatically.
-- Enter your printer's X/Y/Z envelope, and review dimensions, component count,
+- Enter your printer's custom X/Y/Z envelope (optional Kobra X preset, not a requirement). Nozzle diameter (0.4 mm), layer height (0.20 mm), filament diameter (1.75 mm) and material are separate, informational settings, not a slicer profile. Only geometry and envelope determine size fit. Review dimensions, component count,
   invalid triangles, edge incidence, winding consistency, and nominal mesh volume.
-- Export the assembly or individual first/second parts as 3MF. The demo photo
+- Export the committed assembly or a selected logical part as 3MF. Material submeshes move/export together. The demo photo
   insert is visual only and excluded from exports. Arrange printable parts in a
   slicer; assembled coordinates are not a simultaneous print layout.
 
@@ -55,7 +57,7 @@ The standard background worker screens up to 32 parts, 75,000 total triangles an
 40,000 triangles per part, with a bounded operation/time budget. The no-worker
 fallback uses smaller bounds. Files can be displayed/imported at up to the separate
 200,000 triangle import limit; larger collision workloads return an explicit limit
-rather than a clean result. No advanced slicer metadata is retained on export.
+rather than a clean result. No advanced slicer metadata is retained on export. Orthographic per-pixel depth rendering preserves dense details instead of depth-sorting triangles; a small display-only tie tolerance handles nearly coplanar material features.
 
 These are practical geometric checks, not an exact CAD Boolean or physical
 simulation. Mesh checks do not certify self-intersection, manifold vertex links,
@@ -75,6 +77,8 @@ Run from the repository root:
 node tests/geometry.test.cjs
 python3 tests/verify_3mf.py
 node tests/collision.test.cjs
+node tests/assembly.test.cjs
+node tests/raster.test.cjs
 node tests/create-fixtures.cjs
 ```
 
@@ -131,6 +135,5 @@ Testler için yukarıdaki komutları kullan.
 MIT — see [LICENSE](LICENSE). The included demonstration and generated cube
 fixtures are original generic examples, not external or customer product files.
 
-
 ## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md) and use the repository issue templates to report reproducible bugs or suggest improvements. Please share only synthetic or redistributable test geometry.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Use the issue templates for reproducible bugs, and submit only geometry you have permission to redistribute.
