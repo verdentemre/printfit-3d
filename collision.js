@@ -131,15 +131,23 @@ function checkPrepared(a,b,budget){
 function screenAssembly(input,options={}){
  const opts={maxTriangles:Math.min(80000,Math.max(10,options.maxTriangles??75000)),maxPartTriangles:Math.min(60000,options.maxPartTriangles??40000),maxParts:Math.min(60,options.maxParts??32),maxTests:Math.min(1e6,options.maxTests??350000),maxMs:Math.min(5000,options.maxMs??1800)};
  const meshes=input.filter(m=>!m.visualOnly),start=Date.now(),pairs=[],total=meshes.reduce((n,m)=>n+(m.t?.length||0),0),summary={overlap:0,touching:0,disjoint:0,unknown:0};
- if(meshes.length<2)return {pairs,summary,complete:true,status:'not_enough_parts',parts:meshes.length,tests:0,elapsedMs:Date.now()-start};
- if(meshes.length>opts.maxParts||total>opts.maxTriangles||meshes.some(m=>(m.t?.length||0)>opts.maxPartTriangles))return {pairs,summary,complete:false,status:'limit',parts:meshes.length,tests:0,elapsedMs:Date.now()-start};
- const prep=meshes.map(prepare),budget=new Budget(opts.maxTests,opts.maxMs),names=meshes.map((m,i)=>({index:i,name:String(m.name||'Part '+(i+1)),triangles:m.t?.length||0,closed:prep[i].closed??false,components:prep[i].components??0,invalid:prep[i].invalid??0,open:prep[i].open??0,winding:prep[i].winding??0}));
- for(let i=0;i<prep.length;i++)for(let j=i+1;j<prep.length;j++){
-  let before=budget.n,r;
-  try{r=budget.exhausted?{status:'unknown',evidence:'budget'}:checkPrepared(prep[i],prep[j],budget)}catch(err){r={status:'unknown',evidence:budget.exhausted?'budget':'numerical_error'}}
-  summary[r.status]++;pairs.push({i,j,a:names[i].name,b:names[j].name,...r,tests:budget.n-before})
+ let groupMap=new Map();for(let i=0;i<meshes.length;i++){let m=meshes[i],key=m.groupId==null?'single:'+i:'group:'+m.groupId;if(!groupMap.has(key))groupMap.set(key,{name:String(m.groupName||m.name||'Part '+(i+1)),members:[]});groupMap.get(key).members.push(i)}
+ let groups=[...groupMap.values()],meta={parts:groups.length,meshCount:meshes.length};
+ if(groups.length<2)return {pairs,summary,complete:true,status:'not_enough_parts',...meta,tests:0,elapsedMs:Date.now()-start};
+ if(groups.length>opts.maxParts||meshes.length>96||total>opts.maxTriangles||meshes.some(m=>(m.t?.length||0)>opts.maxPartTriangles))return {pairs,summary,complete:false,status:'limit',...meta,tests:0,elapsedMs:Date.now()-start};
+ const prep=meshes.map(prepare),budget=new Budget(opts.maxTests,opts.maxMs),names=meshes.map((m,i)=>({index:i,name:String(m.name||'Part '+(i+1)),triangles:m.t?.length||0,closed:prep[i].closed??false,components:prep[i].components??0,invalid:prep[i].invalid??0,open:prep[i].open??0,winding:prep[i].winding??0})),priority={disjoint:0,touching:1,unknown:2,overlap:3};
+ for(let i=0;i<groups.length;i++)for(let j=i+1;j<groups.length;j++){
+  let before=budget.n,best=null,checked=0,memberPairs=groups[i].members.length*groups[j].members.length;
+  // A material/component mesh within the same top-level part is intentional,
+  // not an independent inter-part collision. Only cross-group pairs are tested.
+  outer:for(let a of groups[i].members)for(let b of groups[j].members){let r;
+   try{r=budget.exhausted?{status:'unknown',evidence:'budget'}:checkPrepared(prep[a],prep[b],budget)}catch(err){r={status:'unknown',evidence:budget.exhausted?'budget':'numerical_error'}}
+   checked++;if(!best||priority[r.status]>priority[best.status])best={...r,meshA:names[a].name,meshB:names[b].name};
+   if(best.status==='overlap')break outer;
+  }
+  let result=best||{status:'unknown',evidence:'invalid_geometry'};summary[result.status]++;pairs.push({i,j,a:groups[i].name,b:groups[j].name,...result,memberPairs,checked,tests:budget.n-before})
  }
- return {pairs,summary,parts:meshes.length,meshes:names,complete:!budget.exhausted,status:budget.exhausted?'budget':'done',tests:budget.n,elapsedMs:Date.now()-start}
+ return {pairs,summary,...meta,groups,meshes:names,complete:!budget.exhausted,status:budget.exhausted?'budget':'done',tests:budget.n,elapsedMs:Date.now()-start}
 }
 let api={screenAssembly};if(typeof module!=='undefined')module.exports=api;root.PrintFitCollision=api;
 })(typeof window!=='undefined'?window:globalThis);
