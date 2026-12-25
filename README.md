@@ -1,4 +1,6 @@
-# PrintFit 3D — v0.6
+# PrintFit 3D — v0.7
+
+[Live demo](https://verdentemre.github.io/printfit-3d/)
 
 A lightweight, browser-native assembly inspector for 3D printing. It works locally:
 no account, API key, external library, paid rendering service, or file upload is
@@ -7,8 +9,6 @@ including measurements, collision findings, messages, and sample part names,
 switches language.
 
 ## Getting started
-
-[Try the free live demo](https://verdentemre.github.io/printfit-3d/).
 
 - Open the published static page, or serve this directory from any standard
   static HTTP server and visit `index.html`. For local use: `python3 -m http.server 8000`.
@@ -142,3 +142,11 @@ Select an imported moving logical part and a fixed reference, then **Find connec
 Unsupported: arbitrary angles, threads, complex interlocking surfaces, curved or angled recess bottoms, semantic distinctions between equally sized plates, and clearances validated under manufacturing tolerances. The algorithm may miss actual fits or propose false matches. No model upload, AI account or network service. Use manual controls for unsupported geometry. The selected group scan is bounded by 40,000 triangles/32 material meshes and 200 features per side. The collision screen remains independent; an uncertain result or shape match is not physical approval.
 
 Run `node tests/smart.test.cjs` for original synthetic regression tests.
+
+## Selecting and naming imported parts
+
+Click or tap a visible part in the 3D viewport to choose the moving logical part. Use **Pick reference part** to choose the fixed part instead. Drag gestures rotate the model, not select parts. The blue moving-part outline and gold reference outline use the same pixel depth buffer as the viewer, so hidden triangles are not pickable. The names, dimensions and preview are also visible in the editor. The part list and native dropdowns provide a keyboard-accessible alternative; search by display or original name.
+
+Unnamed and generic slicer labels get neutral Part 01, Part 02 numbering; the original name is retained in the session. Set an optional alias or restore the default. An alias only changes local session names and logical 3MF object names, never mesh geometry or material assignments. Original imported file is untouched. A new import resets aliases.
+
+For many parts, the global collision limits remain unchanged. **Check selected pair** runs the same bounded collision engine on just the moving and reference groups, clearly reporting that scope. It does not imply other parts were checked.

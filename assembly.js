@@ -23,7 +23,7 @@ function applyAssembly(source,transforms,scale=1,preview=null){
 function groupsFor(source){
  const map=new Map();for(let i=0;i<source.length;i++){let m=source[i],key=m.groupId==null?'single:'+i:'group:'+m.groupId;
   if(!map.has(key))map.set(key,{key,name:m.groupName||m.name||'Part '+(i+1),indices:[]});map.get(key).indices.push(i)}
- return [...map.values()]
+ return [...map.values()].map((g,i)=>({...g,originalName:g.name,number:i+1,alias:null}))
 }
 function groupGeometry(parts,group){return {v:group.indices.flatMap(i=>parts[i].v)}}
 function applyGroupedAssembly(source,groups,transforms,scale=1,preview=null){
@@ -45,5 +45,8 @@ function alignDelta(moving,reference,axis,mode,gap=0){
  if(delta.some(x=>!Number.isFinite(x)))throw Error('invalid_geometry');return delta
 }
 function alignTransform(current,moving,reference,axis,mode,gap=0){let t=copy(validate(current)),delta=alignDelta(moving,reference,axis,mode,gap);t.translation=t.translation.map((n,i)=>n+delta[i]);return validate(t)}
-const api={identity,copy,validate,equal,transformMesh,applyAssembly,groupsFor,groupGeometry,applyGroupedAssembly,alignDelta,alignTransform,bounds};if(typeof module!=='undefined')module.exports=api;root.PrintFitAssembly=api;
+function unnamed(name){return !String(name||'').trim()||/^\(?unsaved\)?(?:[._\s-].*)?$/i.test(name)||/^(?:part|object|mesh|model)[ _-]*\d+(?:\s*\(\d+\))?$/i.test(name)}
+function label(g,base='Part'){return g.alias|| (unnamed(g.originalName)?base+' '+String(g.number).padStart(2,'0'):g.originalName)}
+function rename(g,name){let n=String(name??'').trim();if(n.length>80||/[\u0000-\u001f\u007f]/.test(n))throw Error('invalid_name');g.alias=n||null;return g}
+const api={unnamed,label,rename,identity,copy,validate,equal,transformMesh,applyAssembly,groupsFor,groupGeometry,applyGroupedAssembly,alignDelta,alignTransform,bounds};if(typeof module!=='undefined')module.exports=api;root.PrintFitAssembly=api;
 })(typeof window!=='undefined'?window:globalThis);

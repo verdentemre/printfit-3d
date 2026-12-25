@@ -32,5 +32,7 @@ function render(faces,buffers,options={}){
  }
  return pixels
 }
-const api={createBuffers,render};if(typeof module!=='undefined')module.exports=api;root.PrintFitRaster=api;
+function pick(buffers,x,y,displayW,displayH){if(!buffers||!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>=displayW||y>=displayH||displayW<=0||displayH<=0)return -1;const i=Math.floor(y/displayH*buffers.height)*buffers.width+Math.floor(x/displayW*buffers.width);return buffers.group[i]??-1}
+function outline(buffers,selected,reference=-1){const {width:w,height:h,group,pixels}=buffers;if(selected<0&&reference<0)return pixels;for(let y=0;y<h;y++)for(let x=0,i=y*w;x<w;x++,i++){let g=group[i];if(g<0||g!==selected&&g!==reference)continue;let edge=x<2||y<2||x>=w-2||y>=h-2||group[i-2]!==g||group[i+2]!==g||group[i-2*w]!==g||group[i+2*w]!==g;if(edge){let k=i*4;[pixels[k],pixels[k+1],pixels[k+2]]=g===selected?[105,220,255]:[255,204,107]}}return pixels}
+const api={createBuffers,render,pick,outline};if(typeof module!=='undefined')module.exports=api;root.PrintFitRaster=api;
 })(typeof window!=='undefined'?window:globalThis);
