@@ -14,3 +14,10 @@ assert.equal(S.suggest(Array(33).fill(p),[h]).status,'limit');
 console.log('PASS: circular peg/hole, two-pin translation, incompatible diameter, excessive gap, peg/peg, open surface, size limit');
 
 if(process.env.SMART_FIXTURE){const fs=require('node:fs'),G=require('../engine.js');fs.writeFileSync(process.env.SMART_FIXTURE,G.export3mf([{...h,name:'Through-hole',color:'#6ca0ff',groupId:'fixed',groupName:'Through-hole'},{...p,name:'Peg',color:'#f4ab65',groupId:'moving',groupName:'Peg'}]));}
+
+const blind=(o,r=3.2,depth=5)=>{const m=make([[8,0],[8,depth+2],[r,depth+2],[r,2]],true,[0,0,0]);return {v:m.v.map(([x,y,z])=>[o[0]+x,o[1]+y,o[2]+depth+2-z]),t:m.t.map(([a,b,c])=>[a,c,b])}};
+const bh=blind([25,8,15],3.2,5);const br=S.suggest([p],[bh]);assert.equal(br.status,'suggestions');assert(br.candidates.some(c=>c.delta.every((x,i)=>Math.abs(x-[25,8,13][i])<.001)&&Math.abs(c.clearance-.2)<.001));
+assert.equal(S.suggest([p,peg([20,0,0])],[bh,blind([45,8,15])]).candidates[0].matches.length,2);
+assert.equal(S.suggest([p],[blind([25,8,15],3.2,2)]).status,'no-match');
+assert.equal(S.suggest([p],[blind([25,8,15],2.8,5)]).status,'no-match');
+console.log('PASS: blind bore, two matched blind bores, insufficient depth and incompatible diameter');
