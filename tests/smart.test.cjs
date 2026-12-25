@@ -21,3 +21,13 @@ assert.equal(S.suggest([p,peg([20,0,0])],[bh,blind([45,8,15])]).candidates[0].ma
 assert.equal(S.suggest([p],[blind([25,8,15],3.2,2)]).status,'no-match');
 assert.equal(S.suggest([p],[blind([25,8,15],2.8,5)]).status,'no-match');
 console.log('PASS: blind bore, two matched blind bores, insufficient depth and incompatible diameter');
+
+assert.equal(S.rotations().length,24);for(const r of S.rotations()){const a=S.matrix(S.euler(r.M));assert(a.every((v,i)=>v.every((x,j)=>Math.abs(x-r.M[i][j])<1e-6)))}
+const turned={v:bh.v.map(([x,y,z])=>[x,-z,y]),t:bh.t};const turn=S.suggest([p],[turned]);assert.equal(turn.status,'suggestions');assert(turn.candidates.some(c=>c.rotation.some(x=>Math.abs(x)===90)));
+const rectangle=(loops,caps=true)=>{const v=[],t=[];for(const [w,h,z] of loops)v.push([-w/2,-h/2,z],[w/2,-h/2,z],[w/2,h/2,z],[-w/2,h/2,z]);for(let k=0;k<loops.length-1;k++)for(let i=0;i<4;i++){const j=(i+1)%4,a=k*4+i,b=k*4+j,c=(k+1)*4+j,d=(k+1)*4+i;t.push([a,b,c],[a,c,d])}if(caps){t.push([0,2,1],[0,3,2]);let q=(loops.length-1)*4;t.push([q,q+1,q+2],[q,q+2,q+3])}return {v,t}};
+const plate=rectangle([[19.6,9.6,0],[19.6,9.6,1]]);
+const recess=rectangle([[30,20,0],[30,20,4],[20,10,4],[20,10,2]]);
+const rect=S.suggest([plate],[recess]);assert.equal(rect.status,'suggestions');assert(rect.candidates.some(c=>c.matches.some(m=>m.shape==='rect'&&m.kind==='seat'&&Math.abs(m.clearance-.2)<.001)));
+const disc=make([[3,0],[3,1]],true,[0,0,0]);assert.equal(S.suggest([disc],[bh]).status,'suggestions');
+const largePlate=rectangle([[22,12,0],[22,12,1]]);assert.equal(S.suggest([largePlate],[recess]).status,'no-match');
+console.log('PASS: 24 proper orientations and Euler round-trip, rotated peg, round seat, rectangular recess, oversize plate rejected');
