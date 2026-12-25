@@ -1,4 +1,4 @@
-# PrintFit 3D — v0.5
+# PrintFit 3D — v0.6
 
 A lightweight, browser-native assembly inspector for 3D printing. It works locally:
 no account, API key, external library, paid rendering service, or file upload is
@@ -137,11 +137,8 @@ fixtures are original generic examples, not external or customer product files.
 
 ## Experimental Smart Assembly
 
-Select an imported moving logical part and a fixed reference, then choose **Find connector suggestions**. The scanner looks for closed, consistently oriented triangular meshes containing axis-aligned circular shoulder/cap loops (pegs) and circular annular through-hole openings or openings with a matching flat-bottom blind bore cap. It ranks same-axis, opposing-normal pairs with nominal radial clearance of 0–0.75 mm and sufficient opening depth; repeated matching translations rank higher (e.g. a two-pin pattern). The score is a heuristic ranking, not a probability. Select a suggestion to preview a translation. Inspect the actual collision screen; Apply commits, Cancel restores the prior assembly.
+Select an imported moving logical part and a fixed reference, then **Find connector suggestions**. The local scanner tests cylindrical pins, through holes, flat-bottom blind bores, and rectangular or circular recesses with compatible planar seat faces. It enumerates 24 proper 90-degree axis orientations and translation candidates. A pin fits only if its nominal radius gap is 0–0.75 mm and its length fits the hole. A seat face is aligned to the recess floor; it may protrude above a shallow recess. Rectangular fits use nominal width and height. Repeated matching translations rank higher; rotational symmetry and identical pockets can yield several equally plausible candidates. Scores are heuristic ranks, not probabilities. The interface flags candidates with substantial overlapping bounding-box volume with other groups; this is not an exact collision test. Preview and inspect actual collision findings, then explicitly Apply or Cancel. Next part moves the editor to the next logical part.
 
-No automatic rotation, arbitrary shape matching, non-flat-bottom blind bores, noncircular connectors, or manufacturing tolerance is inferred. Approximate fitted circle radii are not a measured minimum surface gap. It can miss valid connectors or suggest false matches on superficially similar geometry. Schema, topology, triangle budget (40,000 across the selected groups; 32 submeshes; 200 features per side), multiple solutions and unsupported surfaces may yield no match or a limit. Input geometry is processed locally, with no AI account or network service.
+Unsupported: arbitrary angles, threads, complex interlocking surfaces, curved or angled recess bottoms, semantic distinctions between equally sized plates, and clearances validated under manufacturing tolerances. The algorithm may miss actual fits or propose false matches. No model upload, AI account or network service. Use manual controls for unsupported geometry. The selected group scan is bounded by 40,000 triangles/32 material meshes and 200 features per side. The collision screen remains independent; an uncertain result or shape match is not physical approval.
 
-Run the original synthetic connector tests with `node tests/smart.test.cjs`.
-
-## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md). Use the issue templates for reproducible bugs, and submit only geometry you have permission to redistribute.
+Run `node tests/smart.test.cjs` for original synthetic regression tests.
