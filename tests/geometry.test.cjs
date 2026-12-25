@@ -4,7 +4,7 @@ assert.deepEqual(G.bounds([d.parts[0]]).size,[174,210,7.3]);
 assert(Math.abs(d.metrics.gap-.5)<1e-8);assert.equal(d.metrics.clearance,.3);
 assert.equal(d.metrics.openingW,138);assert.equal(d.metrics.cavityW,144);
 assert(Math.abs(d.metrics.backW-143.4)<1e-8);
-for(const m of d.parts.filter(x=>!x.visualOnly)){const q=G.meshCheck(m);assert.equal(q.open,0);assert.equal(q.invalid,0);assert.equal(q.winding,0);assert(q.volume>0)}
+for(const m of d.parts.filter(x=>!x.visualOnly)){const q=G.meshCheck(m);assert.equal(q.open,0);assert.equal(q.invalid,0);assert.equal(q.winding,0);assert.equal(q.components,1);assert(q.volume>0)}
 assert(!G.generate({...p,w:280}).metrics.fit);
 assert(G.generate({...p,back:5.4}).metrics.gap<0);
 assert.throws(()=>G.generate({...p,w:30,b:18}));
