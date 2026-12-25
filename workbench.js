@@ -1,5 +1,5 @@
 'use strict';
-const G=window.PrintFitGeometry,A=window.PrintFitAssembly,R=window.PrintFitRaster,C=window.PrintFitCollision,I=window.PrintFitI18n,t=I.t,$=id=>document.getElementById(id),ids=['w','h','b','d','back','c','lip','photo'],defaults={w:174,h:210,b:18,d:7.3,back:4.3,c:.3,lip:2.2,photo:.3},canvas=$('canvas'),ctx=canvas.getContext('2d');
+const G=window.PrintFitGeometry,A=window.PrintFitAssembly,R=window.PrintFitRaster,C=window.PrintFitCollision,S=window.PrintFitSmart,I=window.PrintFitI18n,t=I.t,$=id=>document.getElementById(id),ids=['w','h','b','d','back','c','lip','photo'],defaults={w:174,h:210,b:18,d:7.3,back:4.3,c:.3,lip:2.2,photo:.3},canvas=$('canvas'),ctx=canvas.getContext('2d');
 let parts=[],metrics=null,source=null,sourceLabel='',sourceCount=0,hidden=new Set(),explosion=0,rx=.55,ry=-.45,zoom=1,view='iso',drag=null,renderScale=1,renderCenter=[0,0,0],curName='',valid=false;
 let assemblyGroups=[],assemblyTransforms=[],editIndex=0,referenceIndex=0,editDraft=A.identity(),editorInvalid=false,baseMode="build",editorMessage="";
 let collisionResult=null,job=0,worker=null,collisionTimer=0,collisionState='waiting',importVersion=0,highlight=null;
@@ -29,13 +29,13 @@ function refreshEditor(){let show=!!source;$('assemblyEditor').hidden=!show;$('t
  let current=editorInvalid?'Geçersiz konum: kaydırma ±10.000 mm, dönüş ±360° olmalı.':editorMessage|| (p?'Konum önizlemede. Uygula veya iptal et; önizlemede dışa aktarma kapalı.':'Birleşik konum kaydedildi. 3MF bu konumu kullanır.');
  text('editStatus',t(current));$('editStatus').className='state'+(editorInvalid?' invalid':p?' pending':'');
  $('applyTransform').disabled=editorInvalid||!p;$('cancelTransform').disabled=!p;
- $('referencePart').disabled=assemblyGroups.length<2;$('snapApply').disabled=editorInvalid||assemblyGroups.length<2;$('snapGap').disabled=!['minToMax','maxToMin'].includes($('snapMode').value);
+ $('referencePart').disabled=assemblyGroups.length<2;$('snapApply').disabled=editorInvalid||assemblyGroups.length<2;$('smartSearch').disabled=!valid||editorInvalid||assemblyGroups.length<2;$('snapGap').disabled=!['minToMax','maxToMin'].includes($('snapMode').value);
  let savedAvailable=source.length>0&&source.every(m=>Array.isArray(m.savedV));$('savedPositions').hidden=!savedAvailable;$('useSaved').disabled=!savedAvailable||baseMode==='saved';$('useBuild').disabled=baseMode==='build';
  text('baseModeLabel',t(baseMode==='saved'?'Kayıtlı montaj konumları etkin':'Özgün tabla konumları etkin'));
  if(parts.length&&assemblyGroups[editIndex]){let geo=A.groupGeometry(parts,assemblyGroups[editIndex]),b=A.bounds(geo.v);text('editBounds',t('Merkez')+': '+dimension(b.center)+' · '+t('Zarf')+': '+dimension(b.max.map((x,i)=>x-b.min[i])))}
  updateExports()
 }
-function selectEdit(index){if(!source||!assemblyGroups[index]||index===editIndex)return;if(hasPending()){text('editStatus',t('Önce önizlemeyi uygula veya iptal et.'));$('editPart').value=editIndex;return}editIndex=index;editDraft=A.copy(assemblyTransforms[index]);editorInvalid=false;editorMessage='';syncEditorOptions();syncEditorFields();hidden.clear();highlight=null;setExpl(0);refreshUI();draw()}
+function selectEdit(index){clearSmart();if(!source||!assemblyGroups[index]||index===editIndex)return;if(hasPending()){text('editStatus',t('Önce önizlemeyi uygula veya iptal et.'));$('editPart').value=editIndex;return}editIndex=index;editDraft=A.copy(assemblyTransforms[index]);editorInvalid=false;editorMessage='';syncEditorOptions();syncEditorFields();hidden.clear();highlight=null;setExpl(0);refreshUI();draw()}
 function editFields(){if(!source)return;editorMessage='';let ids=[...translationIds,...rotationIds],nums=ids.map(id=>$(id).value===''?NaN:Number($(id).value));
  try{editDraft=A.validate({translation:nums.slice(0,3),rotation:nums.slice(3)});editorInvalid=false;setExpl(0);update(false)}
  catch{editorInvalid=true;refreshEditor();renderCollision()}
@@ -49,13 +49,24 @@ function snap(){if(!source||editorInvalid||assemblyGroups.length<2)return;let ax
  try{if(ref===editIndex||!assemblyGroups[ref])throw Error('invalid_alignment');let moving=A.groupGeometry(parts,assemblyGroups[editIndex]),fixed=A.groupGeometry(parts,assemblyGroups[ref]);editDraft=A.alignTransform(editDraft,moving,fixed,axis,mode,gap);editorMessage='';editorInvalid=false;syncEditorFields();setExpl(0);update(false)}
  catch{editorMessage='Hizalama geçersiz. XYZ seçeneğinde yalnız merkez hizalaması kullanılabilir.';refreshEditor()}
 }
+function clearSmart(){text('smartStatus','');$('smartCandidates').replaceChildren()}
+function searchSmart(){
+ clearSmart();if(!source||!valid||editorInvalid)return;
+ const ref=Number($('referencePart').value);if(ref===editIndex||!assemblyGroups[ref])return;
+ const result=S.suggest(assemblyGroups[editIndex].indices.map(i=>parts[i]),assemblyGroups[ref].indices.map(i=>parts[i]));
+ if(result.status==='limit'){text('smartStatus',t('Bağlantı tarama sınırı aşıldı. Daha küçük parçalarla dene.'));return}
+ if(!result.candidates.length){text('smartStatus',t('Desteklenen bir bağlantı eşleşmesi bulunamadı. Elle hizalamayı kullan.'));return}
+ text('smartStatus',t('Öneriler tahminidir; puan güven olasılığı değildir. Önizle, çakışmaları kontrol et, sonra uygula.'));
+ const initial=A.copy(editDraft);
+ for(const c of result.candidates){const row=document.createElement('div');row.className='card';const summary=document.createElement('p');summary.textContent=t('Bağlantı adedi')+': '+c.matches.length+' · '+t('Sezgisel puan')+': '+c.score+' · '+t('Nominal radyal boşluk')+': '+fmt(c.clearance)+' mm · '+t('Kaydır (mm)')+': '+c.delta.map(fmt).join(' / ');const quality=document.createElement('small');quality.textContent=c.matches.map(m=>t('Pim çapı')+' '+fmt(m.pegDiameter)+' / '+t('Delik çapı')+' '+fmt(m.holeDiameter)+' mm').join(' · ');const button=document.createElement('button');button.textContent=t('Bağlantıyı önizle');button.onclick=()=>{try{editDraft=A.validate({...initial,translation:initial.translation.map((x,i)=>x+c.delta[i])});editorMessage='';editorInvalid=false;syncEditorFields();setExpl(0);update(false)}catch{clearSmart();text('smartStatus',t('Geçersiz konum: kaydırma ±10.000 mm, dönüş ±360° olmalı.'))}};row.append(summary,quality,button);$('smartCandidates').append(row)}
+}
 function editingColor(m,i){return highlight&&highlight.indices.includes(i)&&highlight.status==='overlap'?(highlight.first?.includes(i)?'#db6c63':'#e7a85d'):m.color}
 function demo(){importVersion++;source=null;assemblyGroups=[];assemblyTransforms=[];editorInvalid=false;curName=t('Örnek fotoğraf çerçevesi');hidden.clear();highlight=null;$('measurements').hidden=false;$('measurements').style.display='grid';$('cases').hidden=false;$('importScale').hidden=true;modelText();refreshEditor();update(true)}
 function reset(){if(source){$('importRatio').value=100;update(false)}else{for(let id of ids)$(id).value=defaults[id];update(false)}}
 function setCase(which){for(let id of ids)$(id).value=defaults[id];if(which==='contact')$('c').value=0;if(which==='overlap')$('back').value=6.2;update(false)}
 function bed(){return ['bedX','bedY','bedZ'].map(id=>Number($(id).value))}
 function fitEnv(m,b){return b.every(n=>Number.isFinite(n)&&n>=10&&n<=1500)&&G.bounds(m).size.every((n,i)=>n<=b[i])}
-function update(resetView=false){try{
+function update(resetView=false){clearSmart();try{
  if(source){let ratio=Number($('importRatio').value)/100;if(!Number.isFinite(ratio)||ratio<.1||ratio>3)throw Error('Ölçek %10 ile %300 arasında olmalı.');parts=A.applyGroupedAssembly(activeSource(),assemblyGroups,assemblyTransforms,ratio,{index:editIndex,transform:editDraft});metrics=null}
  else{let p=Object.fromEntries(ids.map(id=>[id,Number($(id).value)]));for(let id of ids){let f=$(id);if(f.value===''||p[id]<Number(f.min)||p[id]>Number(f.max))throw Error('Giriş alanlarının alt/üst sınırlarını kontrol et.')}let r=G.generate(p);parts=r.parts;metrics=r.metrics}
  valid=true;$('error').hidden=true;highlight=null;if(resetView){setView('iso');setExpl(0)}refreshUI();refreshEditor();draw();scheduleCollision()
@@ -107,7 +118,7 @@ function renderCollision(){
 function cancelCollision(){clearTimeout(collisionTimer);if(worker){worker.terminate();worker=null}job++;collisionResult=null}
 function scheduleCollision(delay=160){cancelCollision();if(!valid){collisionState='invalid';renderCollision();return}collisionState='running';renderCollision();let id=job;collisionTimer=setTimeout(()=>{
  if(id!==job)return;let payload=parts.filter(m=>!m.visualOnly).map(({name,v,t,groupId,groupName})=>({name,v,t,groupId,groupName})),fallback=()=>{if(id!==job)return;try{collisionResult=C.screenAssembly(payload,{maxTriangles:25000,maxPartTriangles:20000,maxMs:850});collisionState='ready'}catch{collisionState='failed'}renderCollision()};
- try{worker=new Worker('collision-worker.js?v=0.3.1');worker.onmessage=e=>{if(id!==job||e.data.id!==id)return;worker?.terminate();worker=null;if(e.data.error){collisionState='failed'}else{collisionResult=e.data.result;collisionState='ready'}renderCollision()};worker.onerror=()=>{worker?.terminate();worker=null;fallback()};worker.postMessage({id,parts:payload})}catch{fallback()}
+ try{worker=new Worker('collision-worker.js?v=0.4');worker.onmessage=e=>{if(id!==job||e.data.id!==id)return;worker?.terminate();worker=null;if(e.data.error){collisionState='failed'}else{collisionResult=e.data.result;collisionState='ready'}renderCollision()};worker.onerror=()=>{worker?.terminate();worker=null;fallback()};worker.postMessage({id,parts:payload})}catch{fallback()}
  },delay)}
 function setView(v){view=v;let pair={iso:[.52,-.48],front:[0,0],back:[0,Math.PI],side:[0,Math.PI/2]}[v];[rx,ry]=pair;document.querySelectorAll('button[data-view]').forEach(e=>e.classList.toggle('active',e.dataset.view===v));text('viewLabel',t({iso:'3D görünüm',front:'Ön görünüm',back:'Arka görünüm',side:'Yan görünüm'}[v]));draw()}
 function setExpl(x){explosion=G.clamp(x,0,100);$('explosion').value=explosion;let percent=Math.round(explosion);text('explabel',I.getLanguage()==='en'?({0:'Assembled',100:'Exploded'}[percent]||'Partial')+' · '+percent+'%':(explosion===0?'Kapalı':explosion===100?'Ayrık':'Açık')+' · %'+percent);draw()}
@@ -142,8 +153,8 @@ document.querySelectorAll('button[data-view]').forEach(e=>e.onclick=()=>setView(
 canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!drag)return;ry+=(e.clientX-drag[0])*.012;rx=G.clamp(rx+(e.clientY-drag[1])*.012,-Math.PI,Math.PI);drag=[e.clientX,e.clientY];view='free';document.querySelectorAll('button[data-view]').forEach(e=>e.classList.remove('active'));text('viewLabel',t('Serbest 3D'));queueDraw()};canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;queueDraw()};canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=G.clamp(zoom*Math.exp(-e.deltaY*.001),.55,3);draw()},{passive:false});
 let animation=0;function animate(to,duration=950){cancelAnimationFrame(animation);let start=performance.now(),from=explosion;function step(now){let p=Math.min(1,(now-start)/duration),e=p*p*(3-2*p);setExpl(from+(to-from)*e);if(p<1)animation=requestAnimationFrame(step)}animation=requestAnimationFrame(step)}
 $('explosion').oninput=e=>{cancelAnimationFrame(animation);setExpl(Number(e.target.value))};$('explode').onclick=()=>{setView('iso');animate(100)};$('assemble').onclick=()=>animate(0);$('play').onclick=()=>{hidden.clear();highlight=null;refreshUI();setView('iso');setExpl(100);animate(0,1800)};$('all').onclick=()=>{hidden.clear();highlight=null;refreshUI();draw()};$('saveAll').onclick=()=>download(-1);$('saveFrame').onclick=()=>download(0);$('saveBack').onclick=()=>download(1);$('checkCollision').onclick=()=>scheduleCollision(0);
-I.capture();I.setLanguage(I.getLanguage());$('language').value=I.getLanguage();$('language').onchange=e=>{I.setLanguage(e.target.value);modelText();if(valid){syncEditorOptions();refreshUI();refreshEditor();renderCollision();text('viewLabel',t({iso:'3D görünüm',front:'Ön görünüm',back:'Arka görünüm',side:'Yan görünüm',free:'Serbest 3D'}[view]||'3D görünüm'));setExpl(explosion)}else update(false)};
-$('editPart').onchange=e=>selectEdit(Number(e.target.value));$('referencePart').onchange=e=>referenceIndex=Number(e.target.value);
+I.capture();I.setLanguage(I.getLanguage());$('language').value=I.getLanguage();$('language').onchange=e=>{I.setLanguage(e.target.value);clearSmart();modelText();if(valid){syncEditorOptions();refreshUI();refreshEditor();renderCollision();text('viewLabel',t({iso:'3D görünüm',front:'Ön görünüm',back:'Arka görünüm',side:'Yan görünüm',free:'Serbest 3D'}[view]||'3D görünüm'));setExpl(explosion)}else update(false)};
+$('editPart').onchange=e=>selectEdit(Number(e.target.value));$('referencePart').onchange=e=>{referenceIndex=Number(e.target.value);clearSmart()};$('smartSearch').onclick=searchSmart;
 for(let id of [...translationIds,...rotationIds])$(id).oninput=editFields;
 $('applyTransform').onclick=commitEdit;$('cancelTransform').onclick=cancelEdit;$('resetPart').onclick=resetPart;$('resetAssembly').onclick=resetAll;$('snapApply').onclick=snap;$('snapMode').onchange=refreshEditor;$('snapAxis').onchange=refreshEditor;$('saveSelected').onclick=()=>download(editIndex);$('useSaved').onclick=()=>switchBase('saved');$('useBuild').onclick=()=>switchBase('build');
 new ResizeObserver(draw).observe(canvas);demo();
