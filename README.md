@@ -8,7 +8,7 @@ switches language.
 
 ## Getting started
 
-- Open the published static page, or serve this directory from any standard
+- [Try the free live demo](https://verdentemre.github.io/printfit-3d/), or serve this directory from any standard
   static HTTP server and visit `index.html`. For local use: `python3 -m http.server 8000`.
 - Load the original picture-frame example. Try **Nominal fit**, **Zero clearance**,
   and **Thick back plate** to see separate, boundary-contact and overlap results.
@@ -130,3 +130,7 @@ Testler için yukarıdaki komutları kullan.
 
 MIT — see [LICENSE](LICENSE). The included demonstration and generated cube
 fixtures are original generic examples, not external or customer product files.
+
+
+## Contributing
+See [CONTRIBUTING.md](CONTRIBUTING.md) and use the repository issue templates to report reproducible bugs or suggest improvements. Please share only synthetic or redistributable test geometry.
