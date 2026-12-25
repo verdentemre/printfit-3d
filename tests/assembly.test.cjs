@@ -1,0 +1,24 @@
+const assert=require('node:assert/strict'),G=require('../engine.js'),C=require('../collision.js'),A=require('../assembly.js'),fs=require('node:fs'),path=require('node:path');
+const box=(name,x,w=10,h=8,d=6)=>({name,color:'#adc8ba',v:[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]].map(p=>[x+p[0]*w/2,p[1]*h/2,p[2]*d/2]),t:[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]]});
+const near=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' != '+b),allNear=(a,b)=>a.forEach((n,i)=>near(n,b[i]));
+let original=[box('Left',0),box('Right',18)],frozen=JSON.stringify(original),tr=[A.identity(),A.identity()],parts=A.applyAssembly(original,tr,1);
+assert.equal(C.screenAssembly(parts).summary.disjoint,1);
+let draft=A.alignTransform(tr[1],parts[1],parts[0],'x','minToMax',0);allNear(draft.translation,[-8,0,0]);
+let preview=A.applyAssembly(original,tr,1,{index:1,transform:draft});assert.equal(C.screenAssembly(preview).summary.touching,1);assert(equalTr(tr[1],A.identity()));assert.equal(JSON.stringify(original),frozen);
+tr[1]=A.copy(draft);parts=A.applyAssembly(original,tr,1);assert.equal(C.screenAssembly(parts).summary.touching,1);allNear(G.bounds(parts).size,[20,8,6]);
+fs.writeFileSync(path.join(__dirname,'assembly-test.3mf'),G.export3mf(parts,'en-US'));
+let alignCenter=A.alignTransform(tr[1],parts[1],parts[0],'all','center');let p=A.applyAssembly(original,tr,1,{index:1,transform:alignCenter});assert.equal(C.screenAssembly(p).summary.overlap,1);
+let gap=A.alignTransform(tr[1],parts[1],parts[0],'x','minToMax',.4);let separated=A.applyAssembly(original,tr,1,{index:1,transform:gap});near(G.bounds([separated[1]]).min[0]-G.bounds([separated[0]]).max[0],.4);
+let rot={translation:[0,0,0],rotation:[0,0,90]},r=A.transformMesh(original[1],1,rot);allNear(G.bounds([r]).size,[8,10,6]);allNear(A.bounds(r.v).center,[18,0,0]);
+r=A.transformMesh(original[0],2,{translation:[3,4,5],rotation:[90,0,0]});allNear(G.bounds([r]).size,[20,12,16]);allNear(A.bounds(r.v).center,[3,4,5]);assert.equal(JSON.stringify(original),frozen);
+assert.throws(()=>A.alignDelta(parts[1],parts[0],'all','minToMax',0));assert.throws(()=>A.transformMesh(original[0],1,{translation:[Infinity,0,0],rotation:[0,0,0]}));
+tr[1]=A.identity();parts=A.applyAssembly(original,tr,1);assert.equal(C.screenAssembly(parts).summary.disjoint,1);assert.equal(JSON.stringify(original),frozen);
+function equalTr(a,b){return A.equal(a,b)}
+let grouped=[{...box('Material A',0),groupId:'g1',groupName:'Compound'},{...box('Material B',0,5,4,3),groupId:'g1',groupName:'Compound'},{...box('Target',25),groupId:'g2',groupName:'Target'}];
+let groups=A.groupsFor(grouped);assert.equal(groups.length,2);assert.equal(groups[0].indices.length,2);let gc=A.screenAssembly;
+let groupPose=[{translation:[1,2,3],rotation:[0,0,90]},A.identity()];let groupOutput=A.applyGroupedAssembly(grouped,groups,groupPose);
+allNear(A.bounds(groupOutput[0].v).center,[1,2,3]);allNear(A.bounds(groupOutput[1].v).center,[1,2,3]);assert.equal(C.screenAssembly(groupOutput).summary.disjoint,1);
+assert.equal(C.screenAssembly(groupOutput).parts,2);assert.equal(C.screenAssembly(groupOutput).meshCount,3);
+let groupedFile=G.export3mf(groupOutput,'en-US');fs.writeFileSync(path.join(__dirname,'grouped-test.3mf'),groupedFile);
+console.log('PASS: grouped material meshes move together and internal dual-color intersections are excluded; group export generated.');
+console.log('PASS: preserved source, mm preview/commit/reset, 90-degree rotation around part center, scaled world transform, face snap + gap, center snap, collision recheck, exported committed assembly.');
