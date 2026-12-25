@@ -1,38 +1,132 @@
-# PrintFit 3D
-A lightweight browser-native parametric assembly inspector for 3D printing. No
-account, server, analytics, API credentials, paid rendering service or external
-dependency is required. This initial release has a Turkish interface.
+# PrintFit 3D — v0.2
 
-## Run
-Serve this directory from a standard static HTTP server, then open index.html.
-A recent Chromium-based browser is recommended (3MF DEFLATE import uses the
-browser's DecompressionStream API).
+A lightweight, browser-native assembly inspector for 3D printing. It works locally:
+no account, API key, external library, paid rendering service, or file upload is
+required. Choose **English** or **Türkçe** in the workbench. The entire interface,
+including measurements, collision findings, messages, and sample part names,
+switches language.
 
-## Features
-- Edit the original demonstration picture-frame dimensions; the mesh coordinates
-  and exported 3MF change, not just the labels.
-- Rotate, zoom, choose orthographic views, hide or isolate individual parts,
-  explode a frame/cover/photo assembly and animate its return.
-- Compute nominal wall/edge clearance, pocket depth and axial gap for the
-  parametric frame, and compare individual part envelopes with a 260 mm cube.
-- Basic STL (binary and ASCII) and 3MF core geometry import, preserving build
-  transforms. Imported files support proportional scaling and individual parts;
-  advanced extensions and proprietary slicer metadata are not preserved.
-- Export assembly or individual printable meshes as 3MF; the visual-only paper
-  insert is excluded.
+## Getting started
 
-## Limitations
-This tool is a geometric workbench, not a CAD solver, structural simulator, slicer,
-or a certification tool. Imported assemblies do not have automatic collision
-or tolerance checks. The parametric demo tests nominal rectangular fit only.
-The 260 mm cube is a configurable-in-code machine envelope check, not a full
-printer profile, toolhead collision or placed-plate validation. The example cover
-does not have a latch. A real tolerance coupon, slicer and physical prototype
-are necessary for actual functional fit. Exports omit original slicer settings,
-advanced 3MF extensions, and non-core materials.
+- Open the published static page, or serve this directory from any standard
+  static HTTP server and visit `index.html`. For local use: `python3 -m http.server 8000`.
+- Load the original picture-frame example. Try **Nominal fit**, **Zero clearance**,
+  and **Thick back plate** to see separate, boundary-contact and overlap results.
+- Import a multi-part 3MF or several STL/3MF files. All coordinates remain in their
+  original build positions. Separate STLs must have been exported in one common
+  coordinate system; PrintFit does not infer assembly constraints or align them.
+- Rotate, zoom, select front/rear/side orientations, isolate parts, explode the model
+  and animate the parts returning to their assembled coordinates.
+- Review the **Inter-part collision** panel. Click **Inspect pair** to isolate the
+  two parts, highlighting detected overlapping pairs. Modify dimensions, clearance
+  or import scale to repeat screening automatically.
+- Enter your printer's X/Y/Z envelope, and review dimensions, component count,
+  invalid triangles, edge incidence, winding consistency, and nominal mesh volume.
+- Export the assembly or individual first/second parts as 3MF. The demo photo
+  insert is visual only and excluded from exports. Arrange printable parts in a
+  slicer; assembled coordinates are not a simultaneous print layout.
 
-## Checks
-Run `node tests/geometry.test.cjs` and
-`python3 tests/verify_3mf.py` from the repository root.
-The Python test checks ZIP CRC, required package parts, model units, geometry
-index range, and build item IDs.
+Use a recent Chromium-based browser for compressed 3MF import (the browser's
+`DecompressionStream('deflate-raw')` API).
+
+## What automatic collision screening means
+
+PrintFit tests actual triangle positions at the original, assembled coordinates,
+not the exploded view:
+
+1. Axis-aligned bounding boxes (AABB) eliminate plainly separated parts.
+2. A triangle bounding-volume hierarchy (BVH) narrows inter-part face pairs.
+3. Separating axes and triangle-plane interval tests find boundary contact and
+   transverse surface crossings.
+4. Consistent closed solids are checked for containment with multiple ray directions.
+   For boundary cases, bounded interior probes look for a common point inside
+   both closed meshes.
+
+| Finding | Interpretation |
+|---|---|
+| **Volumetric overlap** | Transverse surface crossing, component containment, or a common interior witness was found on nominally closed meshes. Inspect the pair. |
+| **Boundary contact** | Contact was detected without a volumetric witness. For coplanar features or very thin overlap, this is not proof of zero penetration. |
+| **Separated parts** | The AABBs are separate, or tested surfaces and component containment evidence indicate separation. This does not report a measured minimum gap or verify functional fit. |
+| **Uncertain / incomplete** | Mesh topology, numerical ambiguity, missing data, or bounded computation prevents a volume classification. Do not treat this as a pass. |
+
+Numeric tolerance is at least 0.00001 mm, scaled for very large extents. This is
+a floating-point computation threshold, **not** a printer manufacturing tolerance.
+The standard background worker screens up to 32 parts, 75,000 total triangles and
+40,000 triangles per part, with a bounded operation/time budget. The no-worker
+fallback uses smaller bounds. Files can be displayed/imported at up to the separate
+200,000 triangle import limit; larger collision workloads return an explicit limit
+rather than a clean result. No advanced slicer metadata is retained on export.
+
+These are practical geometric checks, not an exact CAD Boolean or physical
+simulation. Mesh checks do not certify self-intersection, manifold vertex links,
+consistent solid topology for all nested shells, print safety, material strength,
+thermal effects, nozzle motion, supports, or fit under real manufacturing tolerances.
+Surface contacts and tiny coplanar overlaps can require a dedicated CAD solver.
+No measured clearance is claimed for arbitrary imported assemblies. Only the
+original parametric frame has explicit nominal side and axial-clearance dimensions.
+The sample back plate has no retaining latch. Physical prototypes, slicer checks,
+and fit coupons remain essential.
+
+## Development tests
+
+Run from the repository root:
+
+```sh
+node tests/geometry.test.cjs
+python3 tests/verify_3mf.py
+node tests/collision.test.cjs
+node tests/create-fixtures.cjs
+```
+
+Original generic cube fixtures are generated under `tests/fixtures/`. Import the
+separate, touching, and overlap 3MF examples or the corresponding pairs of STL
+files. Tests cover dimension changes, nominal clearance, mesh winding, ZIP CRC and
+3MF structure, ASCII STL, separated meshes with intersecting AABBs, point/edge/face
+contact, rotated contact, shallow aligned overlap, coincident solids, full
+containment, transverse crossings, invalid/open geometry, and screening limits.
+
+## Türkçe
+
+PrintFit 3D, tarayıcıda çalışan bağımsız bir 3B montaj kontrol aracıdır. Dosyalar
+dışarı yüklenmez. **Language / Dil** menüsünden Türkçe seçilebilir; ölçüler,
+çakışma sonuçları, parça adları ve durum mesajları da çevrilir.
+
+### Kullanım
+
+1. Örnek çerçeveyi aç. **Nominal uyum**, **Sıfır boşluk** ve **Kalın kapak**
+   seçenekleriyle ayrık, temas ve hacim çakışması durumlarını incele.
+2. Çok parçalı 3MF veya aynı koordinat sistemindeki birden fazla STL/3MF dosyasını aç.
+   Dosyadaki gerçek konumlar korunur; otomatik bağlantı eşleme yapılmaz.
+3. Modeli döndür, yakınlaştır, parçayı ayrı göster ve montaj animasyonunu oynat.
+4. **Parçalar arası çakışma** bölümünde sonuçları gör. **Çifti göster** ilgili iki
+   parçayı izole eder; çakışma saptanan çiftleri renklendirir. Ölçü ve ölçek
+   değiştiğinde tarama otomatik yenilenir.
+5. Yazıcı X/Y/Z hacmini gir, mesh/ölçü kontrolünü incele ve 3MF indir.
+   Montaj dosyasının konumları aynı tabla baskı yerleşimi değildir.
+
+### Sonuçların anlamı
+
+- **Hacim çakışması:** iki kapalı mesh arasında çapraz yüzey kesişmesi, içerme
+  veya ortak iç nokta kanıtı bulundu.
+- **Yüzey teması:** sınır teması saptandı ancak hacim çakışmasına dair kanıt yok;
+  çok küçük ve eşdüzlemli çakışmalar tamamen dışlanamaz.
+- **Ayrık parçalar:** incelenen yüzeyler ve içerme kontrollerinde ayrıklık
+  saptandı; minimum boşluk ölçümü veya mekanik uyum onayı değildir.
+- **Belirsiz / eksik:** açık/tutarsız mesh, sayısal belirsizlik veya işleme sınırı
+  nedeniyle hacim sonucu doğrulanamadı; başarılı kontrol olarak değerlendirme.
+
+Analiz, AABB + üçgen BVH, üçgen kesişim, içerme ve iç nokta testlerinden yararlanır.
+Standart tarama sınırı 32 parça, toplam 75.000 ve parça başı 40.000 üçgendir.
+200.000 üçgene kadar içe alınabilen dosyaların taraması daha erken sınır aşımına
+uğrayabilir. Yakın sayısal temas için kullanılan hesap toleransı en az 0,00001 mm'dir;
+bu bir üretim toleransı değildir. Açık, kendiyle kesişen, bozuk veya çok küçük
+hacimlerde sayısal tarama fiziksel sonucu garanti etmez. Keyfî ürünlerde gerçek
+geçme aralığını veya baskı güvenliğini ölçmez. Örnek çerçevedeki nominal açıkları
+kendi geometrisinden hesaplar. Slicer, fiziksel numune ve tolerans kuponu ayrı gerekir.
+
+Testler için yukarıdaki komutları kullan.
+
+## License
+
+MIT — see [LICENSE](LICENSE). The included demonstration and generated cube
+fixtures are original generic examples, not external or customer product files.
